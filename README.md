@@ -306,9 +306,9 @@ spx --ip 192.168.50.82 exec "wifi status"
 Use `--ip HOST:PORT` to override the port. The existing `--port` option still accepts
 both a serial-device path and an explicit `HOST:PORT` TCP endpoint.
 
-## Pull request checks
+## Build checks
 
-The **Build all examples** workflow tests every SDK pull request against all
+The **Build all examples** workflow tests every SDK branch push and pull request against all
 standalone programs in `spectranext/spectranext-examples`, including its
 submodules. Three independent checks build the candidate SDK through Homebrew,
 Docker Ubuntu and Docker Alpine. They use the PR's SDK sources and package, not

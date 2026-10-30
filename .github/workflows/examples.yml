@@ -1,6 +1,8 @@
 name: Build all examples
 
 on:
+  push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 

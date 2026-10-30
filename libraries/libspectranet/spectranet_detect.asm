@@ -12,8 +12,11 @@ EXTERN libspectranet
 
 spectranext_detect:
 	push bc
+	push de
 	ld bc, CTRLREG
 	in a, (c)
+	and 0xF8	; border bits are not writable control state
+	ld d, a
 	; Clear all bits except for Bit 3 - Programmable trap enable.
 	and 0x08
 	out (c), a
@@ -31,12 +34,14 @@ spectranext_detect:
 	jr nz, spectranext_detect_fail
 
 	ld hl, 1
+	pop de
 	pop bc
 	ret
 
 spectranext_detect_fail:
 	ld a, d
 	out (c), a
+	pop de
 	pop bc
 	; fall through to spectranet_detect
 

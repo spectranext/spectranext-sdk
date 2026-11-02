@@ -333,3 +333,29 @@ generates their boot files; it does not upload or test device behavior.
 GitHub releases can build the Homebrew archive, update the Homebrew tap, and
 publish the Alpine/Ubuntu multi-platform Docker images automatically. See
 [RELEASING.md](RELEASING.md) for the three-job workflow, credentials and reruns.
+
+### Remote Spectrum keyboard and screen capture
+
+With matching RP2350 firmware, `spx keyboard press ENTER` sends a device-timed
+key press; `spx keyboard press CAPS_SHIFT+5` sends a chord. Both accept
+`--hold-ms` and `--gap-ms` (100 ms defaults). `spx keyboard type 'hello'` queues
+physical text chords. Unsupported text characters fail rather than being
+silently skipped; BASIC editor modes still determine keyword/token behavior.
+
+`spx keyboard status` reports JSON, and `spx keyboard release` releases all keys
+and cancels queued input. `spx screen result.png` captures the screen; use `.scr`
+for raw screen bytes. `spx keyboard run scenario.json` executes a JSON list of
+objects with one action each: `press`, `text`, `wait_ms`, or `screen`. Press/text
+steps may specify `hold_ms` and `gap_ms`. For example:
+
+```json
+[{"press":"ENTER"},{"text":"hello"},{"wait_ms":500},{"screen":"result.png"}]
+```
+
+Python users can keep an `SPXConnection` open and call `keyboard_set_key`,
+`keyboard_set_state`, `keyboard_press`, `keyboard_feed`, `keyboard_wait`,
+`keyboard_release`, `keyboard_status`, `screen_capture`, or `screenshot`.
+Held state uses a renewable lease (2000 ms by default); timed presses and text
+are scheduled by the device at 10 ms resolution. Disconnect cancels input.
+Use remote keyboard mode without concurrent physical typing; synthetic reads
+use a fixed EAR bit, so tape input is not preserved while driving.

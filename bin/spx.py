@@ -15,6 +15,8 @@ import threading
 import queue
 import signal
 import errno
+import re
+import json
 from typing import Optional, Tuple, List
 
 # RP2350 CLI: hidden exec result markers in terminal stream (O-packets). Strip from output;
@@ -392,7 +394,7 @@ class SPXConnection:
         
         try:
             self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            self.sock.settimeout(1)  # 1 second timeout for connect
+            self.sock.settimeout(5)  # Allow Wi-Fi association/ARP delays during reconnect
             self.sock.connect((host, port))
             self.sock.settimeout(1)  # 1 second timeout for read/write
             if self.verbose:
@@ -630,7 +632,7 @@ class SPXConnection:
                     continue  # Timeout or error, continue loop
                 
                 # Check if it's O-packet (log output)
-                if (len(packet) > 2) and packet.startswith('O'):
+                if re.fullmatch(r'O(?:[0-9a-fA-F]{2})+', packet):
                     # Decode and handle O packet
                     log_msg = self._decode_o_packet(packet)
                     if log_msg:
@@ -1104,6 +1106,90 @@ class SPXConnection:
         if response != "F0":
             raise RSPIOError(f"Unexpected response: {response}")
     
+    def keyboard_command(self, command: str) -> str:
+        """Send a keyboard service command without stopping the Spectrum."""
+        response = self._send_packet_with_response('vSpectranext:keyboard:' + command)
+        if response == 'E16':
+            raise RSPIOError('Keyboard is busy; wait for completion or release it')
+        if response == 'E22':
+            raise RSPInvalidError('Invalid keyboard input, duration, or unsupported text character')
+        if response != 'OK' and not response.startswith('OK;'):
+            raise RSPNotSupportedError('Keyboard commands are unavailable on this firmware')
+        return response
+
+    def keyboard_set_key(self, key, down: bool, lease_ms: int = 2000):
+        """Change one physical key. Renew held keys before their lease expires."""
+        key_id = keyboard_key_id(key)
+        self.keyboard_command(f'key:{key_id:x},{int(bool(down)):x},{keyboard_ms(lease_ms):x}')
+
+    def keyboard_set_state(self, keys, lease_ms: int = 2000):
+        self.keyboard_command(f'state:{keyboard_mask(keys):010x},{keyboard_ms(lease_ms):x}')
+
+    def keyboard_release(self):
+        self.keyboard_command('release')
+
+    def keyboard_status(self):
+        response = self.keyboard_command('status')
+        return {k: int(v) for k, v in (field.split('=', 1) for field in response.split(';')[1:])}
+
+    def keyboard_wait(self, timeout: float = 65.0):
+        deadline = time.monotonic() + timeout
+        while self.keyboard_status()['busy']:
+            if time.monotonic() >= deadline:
+                raise RSPIOError('Timed out waiting for keyboard input to complete')
+            time.sleep(0.02)
+
+    def keyboard_press(self, keys, hold_ms: int = 100, gap_ms: int = 100):
+        """Device-timed physical chord, followed by a host-side settling gap."""
+        hold_ms, gap_ms = keyboard_ms(hold_ms), keyboard_ms(gap_ms)
+        mask = keyboard_mask(keys)
+        if not mask:
+            raise RSPInvalidError('A key or chord is required')
+        self.keyboard_command(f'press:{mask:010x},{hold_ms:x}')
+        self.keyboard_wait(hold_ms / 1000 + 5)
+        time.sleep(gap_ms / 1000)
+
+    def keyboard_feed(self, text: str, hold_ms: int = 100, gap_ms: int = 100):
+        """Type ASCII as physical chords, waiting for device-side completion."""
+        hold_ms, gap_ms = keyboard_ms(hold_ms), keyboard_ms(gap_ms)
+        try:
+            data = text.replace('\r\n', '\n').encode('ascii')
+        except UnicodeEncodeError as exc:
+            raise RSPInvalidError('Keyboard text must be ASCII') from exc
+        for start in range(0, len(data), 256):
+            chunk = data[start:start + 256]
+            self.keyboard_command(f'feed:{hold_ms:x},{gap_ms:x},{chunk.hex()}')
+            self.keyboard_wait(len(chunk) * (hold_ms + gap_ms) / 1000 + 5)
+
+    def screen_capture(self) -> bytes:
+        """Capture the existing screen shadow through ordinary RSP replies.
+
+        The begin/read interface avoids mixing unsolicited screen notifications
+        with command replies, and works with both USB and TCP packet limits.
+        """
+        response = self._send_packet_with_response('vSpectranext:screen:begin')
+        if not re.fullmatch(r'S[0-9a-fA-F]{8}', response):
+            raise RSPNotSupportedError('Screen capture is unavailable on this firmware')
+        screen = bytearray()
+        chunk_size = min(1024, (self.max_packet_size - 32) // 2)
+        if chunk_size < 1:
+            raise RSPIOError('Invalid negotiated packet size')
+        while len(screen) < 6912:
+            count = min(chunk_size, 6912 - len(screen))
+            reply = self._send_packet_with_response(f'vSpectranext:screen:read:{len(screen):x},{count:x}')
+            if not re.fullmatch(r'[0-9a-fA-F]{' + str(count * 2) + '}', reply):
+                raise RSPIOError('Invalid screen capture reply')
+            screen.extend(bytes.fromhex(reply))
+        return bytes(screen)
+
+    def screenshot(self, path):
+        screen = self.screen_capture()
+        if str(path).lower().endswith('.scr'):
+            with open(path, 'wb') as output:
+                output.write(screen)
+        else:
+            write_spectrum_png(path, screen)
+
     # vSpectranext operations
     def _vspectranext_reboot(self) -> None:
         """Reboot device via vSpectranext:reboot"""
@@ -1527,6 +1613,112 @@ class SPXConnection:
             self._lock_file = None
 
 
+# Key IDs follow the physical matrix in rp2350/keyboard.h.
+KEYBOARD_KEYS = ('CAPS_SHIFT Z X C V A S D F G Q W E R T 1 2 3 4 5 '
+                 '0 9 8 7 6 P O I U Y ENTER L K J H SPACE SYMBOL_SHIFT M N B').split()
+KEYBOARD_ALIASES = {'CS': 'CAPS_SHIFT', 'SS': 'SYMBOL_SHIFT', 'RETURN': 'ENTER'}
+KEYBOARD_CHORDS = {'LEFT': 'CAPS_SHIFT+5', 'DOWN': 'CAPS_SHIFT+6',
+                   'UP': 'CAPS_SHIFT+7', 'RIGHT': 'CAPS_SHIFT+8',
+                   'DELETE': 'CAPS_SHIFT+0', 'BACKSPACE': 'CAPS_SHIFT+0'}
+
+
+def keyboard_key_id(key):
+    if isinstance(key, int) and not isinstance(key, bool) and 0 <= key < 40:
+        return key
+    name = str(key).upper()
+    name = KEYBOARD_ALIASES.get(name, name)
+    try:
+        return KEYBOARD_KEYS.index(name)
+    except ValueError as exc:
+        raise RSPInvalidError(f'Unknown Spectrum key: {key}') from exc
+
+
+def keyboard_mask(keys):
+    if isinstance(keys, str):
+        keys = KEYBOARD_CHORDS.get(keys.upper(), keys).split('+')
+    mask = 0
+    for key in keys:
+        mask |= 1 << keyboard_key_id(key)
+    return mask
+
+
+def keyboard_ms(value):
+    if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 60000:
+        raise RSPInvalidError('Keyboard durations must be 1–60000 milliseconds')
+    return value
+
+
+def write_spectrum_png(path, screen):
+    """Render a 6912-byte Spectrum screen without optional imaging packages."""
+    import struct
+    import zlib
+    rows = bytearray()
+    for y in range(192):
+        rows.append(0)  # PNG filter: none.
+        bitmap = ((y & 0xc0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2)
+        for x in range(256):
+            attribute = screen[6144 + (y // 8) * 32 + x // 8]
+            ink = bool(screen[bitmap + x // 8] & (0x80 >> (x & 7)))
+            colour = (attribute & 7) if ink else ((attribute >> 3) & 7)
+            level = 255 if attribute & 64 else 205
+            rows.extend((level if colour & 2 else 0,
+                         level if colour & 4 else 0,
+                         level if colour & 1 else 0))
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    png = b'\x89PNG\r\n\x1a\n'
+    png += chunk(b'IHDR', struct.pack('>IIBBBBB', 256, 192, 8, 2, 0, 0, 0))
+    png += chunk(b'IDAT', zlib.compress(bytes(rows))) + chunk(b'IEND', b'')
+    with open(path, 'wb') as output:
+        output.write(png)
+
+
+def cmd_keyboard(args, show_progress=True, verbose=False):
+    conn = SPXConnection(args.port, show_progress=show_progress, verbose=verbose)
+    try:
+        if args.action == 'status':
+            print(json.dumps(conn.keyboard_status()))
+        elif args.action == 'release':
+            conn.keyboard_release()
+        elif args.action == 'press':
+            conn.keyboard_press(args.keys, args.hold_ms, args.gap_ms)
+        elif args.action == 'type':
+            conn.keyboard_feed(args.text, args.hold_ms, args.gap_ms)
+        elif args.action == 'run':
+            with open(args.scenario, encoding='utf-8') as source:
+                steps = json.load(source)
+            if not isinstance(steps, list):
+                raise RSPInvalidError('Keyboard scenario must be a JSON list')
+            for step in steps:
+                if not isinstance(step, dict):
+                    raise RSPInvalidError('Each keyboard step must be an object')
+                actions = [key for key in ('press', 'text', 'wait_ms', 'screen') if key in step]
+                if len(actions) != 1 or set(step) - {actions[0], 'hold_ms', 'gap_ms'}:
+                    raise RSPInvalidError('Each step needs exactly one action: press, text, wait_ms, or screen')
+                if 'press' in step:
+                    conn.keyboard_press(step['press'], step.get('hold_ms', 100), step.get('gap_ms', 100))
+                elif 'text' in step:
+                    conn.keyboard_feed(step['text'], step.get('hold_ms', 100), step.get('gap_ms', 100))
+                elif 'wait_ms' in step:
+                    time.sleep(keyboard_ms(step['wait_ms']) / 1000)
+                else:
+                    conn.screenshot(step['screen'])
+    finally:
+        try:
+            if args.action not in ('status', 'release'):
+                conn.keyboard_release()
+        finally:
+            conn.close()
+
+
+def cmd_screen(args, show_progress=True, verbose=False):
+    conn = SPXConnection(args.port, show_progress=show_progress, verbose=verbose)
+    try:
+        conn.screenshot(args.output)
+    finally:
+        conn.close()
+
+
 # Command-line interface functions
 def cmd_ls(args, show_progress: bool = True, verbose: bool = False):
     """List directory"""
@@ -1870,6 +2062,20 @@ def main():
     parser_exec.add_argument('--follow', '-f', nargs='?', type=int, const=True, metavar='SECONDS',
                             help='Stream output continuously. If SECONDS is specified, follow for that many seconds then exit. If not specified, follow until Ctrl-C')
     
+    parser_keyboard = subparsers.add_parser('keyboard', help='Send physical Spectrum keys or ASCII text')
+    keyboard_actions = parser_keyboard.add_subparsers(dest='action', required=True)
+    keyboard_actions.add_parser('status', help='Print keyboard status as JSON')
+    keyboard_actions.add_parser('release', help='Release keys and cancel queued text')
+    for action, argument in [('press', 'keys'), ('type', 'text')]:
+        child = keyboard_actions.add_parser(action)
+        child.add_argument(argument, help='Spectrum chord, e.g. CAPS_SHIFT+5' if action == 'press' else 'ASCII text')
+        child.add_argument('--hold-ms', type=int, default=100)
+        child.add_argument('--gap-ms', type=int, default=100)
+    keyboard_run = keyboard_actions.add_parser('run', help='Execute a JSON list of press/text/wait_ms/screen steps')
+    keyboard_run.add_argument('scenario')
+    parser_screen = subparsers.add_parser('screen', help='Save a Spectrum screenshot as PNG or raw .scr')
+    parser_screen.add_argument('output')
+
     args = parser.parse_args()
 
     if args.ip:
@@ -1884,7 +2090,11 @@ def main():
     verbose = args.verbose
     
     try:
-        if args.command == 'ls':
+        if args.command == 'keyboard':
+            cmd_keyboard(args, show_progress, verbose)
+        elif args.command == 'screen':
+            cmd_screen(args, show_progress, verbose)
+        elif args.command == 'ls':
             cmd_ls(args, show_progress, verbose)
         elif args.command == 'get':
             cmd_get(args, show_progress, verbose)

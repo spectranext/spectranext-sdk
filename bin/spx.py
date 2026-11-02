@@ -1125,6 +1125,27 @@ class SPXConnection:
     def keyboard_set_state(self, keys, lease_ms: int = 2000):
         self.keyboard_command(f'state:{keyboard_mask(keys):010x},{keyboard_ms(lease_ms):x}')
 
+    def keyboard_replay(self, actions):
+        """Append (delay_ms, keys) actions. Delays follow actual device playback.
+
+        Send complete down/up sequences in one batch where possible. Firmware
+        stretches short holds/gaps and shifts all later actions together.
+        A batch is atomic; queue-full raises without submitting any of it.
+        """
+        actions = list(actions)
+        if not 1 <= len(actions) <= 32:
+            raise RSPInvalidError('Replay requires 1–32 actions per batch')
+        encoded = []
+        for delay, keys in actions:
+            if isinstance(delay, bool) or not isinstance(delay, int) or not 0 <= delay <= 60000:
+                raise RSPInvalidError('Replay delay must be 0–60000 ms')
+            encoded.append(f'{delay:x},{keyboard_mask(keys):010x}')
+        self.keyboard_command('replay:' + ';'.join(encoded))
+
+    def keyboard_replay_renew(self):
+        """Renew replay held keys when no actions arrive (two-second lease)."""
+        self.keyboard_command('renew')
+
     def keyboard_release(self):
         self.keyboard_command('release')
 
@@ -1140,14 +1161,13 @@ class SPXConnection:
             time.sleep(0.02)
 
     def keyboard_press(self, keys, hold_ms: int = 100, gap_ms: int = 100):
-        """Device-timed physical chord, followed by a host-side settling gap."""
+        """Queue down/up and settling gap on the device, then wait for playback."""
         hold_ms, gap_ms = keyboard_ms(hold_ms), keyboard_ms(gap_ms)
         mask = keyboard_mask(keys)
         if not mask:
             raise RSPInvalidError('A key or chord is required')
-        self.keyboard_command(f'press:{mask:010x},{hold_ms:x}')
-        self.keyboard_wait(hold_ms / 1000 + 5)
-        time.sleep(gap_ms / 1000)
+        self.keyboard_replay([(0, keys), (hold_ms, []), (gap_ms, [])])
+        self.keyboard_wait((max(40, hold_ms) + gap_ms) / 1000 + 5)
 
     def keyboard_feed(self, text: str, hold_ms: int = 100, gap_ms: int = 100):
         """Type ASCII as physical chords, waiting for device-side completion."""
@@ -1692,10 +1712,13 @@ def cmd_keyboard(args, show_progress=True, verbose=False):
             for step in steps:
                 if not isinstance(step, dict):
                     raise RSPInvalidError('Each keyboard step must be an object')
-                actions = [key for key in ('press', 'text', 'wait_ms', 'screen') if key in step]
+                actions = [key for key in ('press', 'replay', 'text', 'wait_ms', 'screen') if key in step]
                 if len(actions) != 1 or set(step) - {actions[0], 'hold_ms', 'gap_ms'}:
-                    raise RSPInvalidError('Each step needs exactly one action: press, text, wait_ms, or screen')
-                if 'press' in step:
+                    raise RSPInvalidError('Each step needs exactly one action: press, replay, text, wait_ms, or screen')
+                if 'replay' in step:
+                    conn.keyboard_replay([(action['delay_ms'], action['keys']) for action in step['replay']])
+                    conn.keyboard_wait()
+                elif 'press' in step:
                     conn.keyboard_press(step['press'], step.get('hold_ms', 100), step.get('gap_ms', 100))
                 elif 'text' in step:
                     conn.keyboard_feed(step['text'], step.get('hold_ms', 100), step.get('gap_ms', 100))
@@ -2071,7 +2094,7 @@ def main():
         child.add_argument(argument, help='Spectrum chord, e.g. CAPS_SHIFT+5' if action == 'press' else 'ASCII text')
         child.add_argument('--hold-ms', type=int, default=100)
         child.add_argument('--gap-ms', type=int, default=100)
-    keyboard_run = keyboard_actions.add_parser('run', help='Execute a JSON list of press/text/wait_ms/screen steps')
+    keyboard_run = keyboard_actions.add_parser('run', help='Execute a JSON list of press/replay/text/wait_ms/screen steps')
     keyboard_run.add_argument('scenario')
     parser_screen = subparsers.add_parser('screen', help='Save a Spectrum screenshot as PNG or raw .scr')
     parser_screen.add_argument('output')

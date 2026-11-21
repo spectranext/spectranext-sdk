@@ -23,3 +23,5 @@ stat_isdir_np.asm
 chmod_np.asm
 fscommit_np.asm
 getmountpoint_np.asm
+fssize_np.asm
+fsfree_np.asm

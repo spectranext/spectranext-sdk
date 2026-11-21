@@ -16,7 +16,9 @@ PUBLIC open
 	pop	ix
 
 	; HL=filename, DE=flags, BC=mode
+	push	ix
 	IXCALL OPEN
+	pop	ix
 
 	jr	c, open_error
 	ld	h, 0

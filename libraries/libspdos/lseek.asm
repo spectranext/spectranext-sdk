@@ -16,7 +16,9 @@ PUBLIC lseek
 	pop	ix
 
 	; A=fd, C=whence, DEHL=position
+	push	ix
 	IXCALL LSEEK
+	pop	ix
 
 	jr	c, lseek_error
 	ret

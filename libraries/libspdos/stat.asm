@@ -14,7 +14,9 @@ PUBLIC stat
 	pop	ix
 
 	; ROM STAT: HL=path, DE=stat buffer
+	push	ix
 	IXCALL STAT
+	pop	ix
 	jr	c, stat_error
 	ld	hl, 0
 	ret

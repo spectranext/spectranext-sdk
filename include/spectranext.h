@@ -120,11 +120,30 @@ extern int8_t __LIB__ spectranext_gethostbyname(const char *hostname, uint32_t *
  * On success returns 0; on failure a negative engine error code.
  */
 extern int8_t __LIB__ spectranext_enginecall(const char *input, const char *output, const char *operation) __z88dk_callee;
+/** Submit on controller channel 0 or 1 without waiting. Returns 0 when accepted,
+ * -16 when the selected channel is busy, or -3 for an invalid channel or
+ * invalid/overlong strings. Input/output
+ * are at most 127 bytes and operation at most 255 bytes, excluding NUL.
+ * Code, stack and strings must be in Spectrum RAM (>=0x4000). Strings are
+ * copied before return and may then be reused. Page B is restored on return.
+ * Do not use other controller calls on the selected channel until completion.
+ * The other channel remains independent. A rejected submission does not
+ * replace a pending call.
+ */
+extern int8_t __LIB__ spectranext_enginecall_async(uint8_t channel, const char *input, const char *output, const char *operation) __z88dk_callee;
+/** Poll without waiting: 0 pending, +1 success, negative engine error on
+ * failure (-1 if no async call has been submitted). The completed result is
+ * repeatable until the next accepted submission or another call on that channel.
+ * Invalid channels return -3.
+ */
+extern int8_t __LIB__ __FASTCALL__ spectranext_enginecall_result(uint8_t channel);
+
 /**
  * Read an XFS file range into controller RAM according to `request`.
  * Returns the actual number of bytes read, or -1 on controller/XFS failure.
  */
 extern int32_t __LIB__ __FASTCALL__ spectranext_xfs_read(const spectranext_xfs_read_request_t *request);
+
 #endif
 
 #endif

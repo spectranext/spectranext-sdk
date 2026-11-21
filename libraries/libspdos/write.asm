@@ -15,7 +15,9 @@ PUBLIC write
 	pop	ix
 
 	; A=handle, HL=buf, BC=len
+	push	ix
 	IXCALL WRITE
+	pop	ix
 
 	jr	c, write_error
 	ld	h, b

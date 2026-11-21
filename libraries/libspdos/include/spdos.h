@@ -92,4 +92,12 @@ int __LIB__ isdir(const char *path);
 int __LIB__ setmountpoint(int mount_point);
 int __LIB__ getmountpoint(void);
 
+/* Filesystem capacity in KiB (1024 bytes), or -1L if unavailable/error.
+ * Uses VFS SIZE/FREE for the explicit mount (0..3), without changing the
+ * default mount. Zero means known zero, not unknown. Overlay capacity refers
+ * to the writable layer. FuseX reports at most 2 GiB (2097152 KiB).
+ */
+long __LIB__ fssize(int mount_point);
+long __LIB__ fsfree(int mount_point);
+
 #endif /* SPDOS_H */

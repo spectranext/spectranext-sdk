@@ -328,6 +328,16 @@ python3 .github/scripts/build_examples.py --examples /path/to/spectranext-exampl
 Use a fresh output directory for each run. This compiles all applications and
 generates their boot files; it does not upload or test device behavior.
 
+## Controller library layout
+
+The controller wrappers in `libraries/libspectranet/spectranext_*.asm` are
+separate archive objects by service: status/identity, Wi-Fi, DNS, synchronous
+engine calls, asynchronous engine calls, XFS reads, and protected settings.
+Keep submission and polling together because they share async channel state.
+The linker pulls whole objects, so adding unrelated services to one object
+also grows every ROM module using it. Both `.lst` files must list each service's
+generated paged/no-page variant; edit the source `.asm`, not generated variants.
+
 ## Publishing SDK releases
 
 GitHub releases can build the Homebrew archive, update the Homebrew tap, and

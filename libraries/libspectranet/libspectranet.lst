@@ -30,3 +30,9 @@ expectstringexp.asm
 next_char.asm
 spectranet_detect.asm
 spectranext_api_p.asm
+spectranext_wifi_p.asm
+spectranext_dns_p.asm
+spectranext_enginecall_p.asm
+spectranext_enginecall_async_p.asm
+spectranext_xfs_read_p.asm
+spectranext_settings_p.asm

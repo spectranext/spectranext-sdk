@@ -34,7 +34,12 @@ sub processfile
 
 		while(my $line=<FHND>)
 		{
-			if($line =~ /HLCALL/ || $line =~ /IXCALL/)
+			if($line =~ /^\s*MODULECALL\s*$/)
+			{
+				print PHND "\tcall MODULECALL\n";
+				print NHND "\trst MODULECALL_NOPAGE\n";
+			}
+			elsif($line =~ /HLCALL/ || $line =~ /IXCALL/)
 			{
 				$line=~s/^\s|\s$|\r|\n//g;
 				my ($op, $param)=split(/\s{1,}/, $line);

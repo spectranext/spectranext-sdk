@@ -144,6 +144,23 @@ extern int8_t __LIB__ __FASTCALL__ spectranext_enginecall_result(uint8_t channel
  */
 extern int32_t __LIB__ __FASTCALL__ spectranext_xfs_read(const spectranext_xfs_read_request_t *request);
 
+/* Spectranet configuration module. All calls return 0 on success or -1 on
+ * failure. Copy before editing, select a section before accessing its items,
+ * then commit to flash or abandon the RAM copy. Use code, stack and buffers in
+ * Spectrum RAM (0x4000 or above).
+ */
+extern int8_t __LIB__ spectranext_config_copy(void);
+extern int8_t __LIB__ __FASTCALL__ spectranext_config_find_section(uint16_t section);
+extern int8_t __LIB__ __FASTCALL__ spectranext_config_create_section(uint16_t section);
+/* String IDs are 0x00..0x3f. Read only items known to contain nonempty strings.
+ * The firmware copies through the NUL without a capacity argument. Provide
+ * 255 writable bytes or a buffer sized for the known maximum including NUL.
+ * Set accepts 1..254 bytes plus NUL.
+ */
+extern int8_t __LIB__ spectranext_config_get_string(uint8_t item, char *out) __z88dk_callee;
+extern int8_t __LIB__ spectranext_config_set_string(uint8_t item, const char *value) __z88dk_callee;
+extern int8_t __LIB__ spectranext_config_commit(void);
+extern int8_t __LIB__ spectranext_config_abandon(void);
 #endif
 
 #endif

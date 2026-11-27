@@ -122,8 +122,8 @@ extern int8_t __LIB__ spectranext_gethostbyname(const char *hostname, uint32_t *
 extern int8_t __LIB__ spectranext_enginecall(const char *input, const char *output, const char *operation) __z88dk_callee;
 /** Submit on controller channel 0 or 1 without waiting. Returns 0 when accepted,
  * -16 when the selected channel is busy, or -3 for an invalid channel or
- * invalid/overlong strings. Input/output
- * are at most 127 bytes and operation at most 255 bytes, excluding NUL.
+ * invalid/overlong strings. Requires Spectranext 1.6 or newer. Input is at most
+ * 511 bytes, output at most 127 bytes and operation at most 255 bytes, excluding NUL.
  * Code, stack and strings must be in Spectrum RAM (>=0x4000). Strings are
  * copied before return and may then be reused. Page B is restored on return.
  * Do not use other controller calls on the selected channel until completion.

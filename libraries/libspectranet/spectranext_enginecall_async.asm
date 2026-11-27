@@ -64,7 +64,7 @@ engine_async_copy:
     push de
     push iy
     pop de
-    ld bc, 128
+    ld bc, 512
     call engine_async_string
     jr nc, engine_async_output
     pop de
@@ -74,7 +74,8 @@ engine_async_output:
     pop hl
     push iy
     pop de
-    set 7, e
+    inc d
+    inc d
     ld bc, 128
     call engine_async_string
     jr nc, engine_async_operation
@@ -85,6 +86,8 @@ engine_async_operation:
     push iy
     pop de
     inc d
+    inc d
+    set 7, e
     ld bc, 256
     call engine_async_string
     jr c, engine_async_invalid
@@ -170,6 +173,8 @@ engine_async_poll:
     pop de
     inc d
     inc d
+    inc d
+    set 7, e
     ld a, (de)
     ld hl, -1
     bit 7, a

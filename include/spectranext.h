@@ -37,6 +37,7 @@ typedef struct SPECTRANEXT_PACKED spectranext_wifi_scan_result_s
 
 enum spectranext_cmd_t
 {
+    CMD_SYS_IOEXP_UPDATE = 23,
     SPECTRANEXT_CMD_GET_CONTROLLER_STATUS = 0,
     SPECTRANEXT_CMD_WIFI_SCAN_ACCESS_POINTS = 1,
     SPECTRANEXT_CMD_WIFI_GET_ACCESS_POINT = 2,

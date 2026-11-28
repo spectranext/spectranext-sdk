@@ -4,6 +4,26 @@
 #include <fcntl.h>
 #include <sys/types.h>
 
+/* libspdos forwards flags verbatim to Spectranet VFS, whose ABI differs
+ * from z88dk's default fcntl.h (notably O_WRONLY and O_CREAT).
+ * Keep these definitions aligned with spectranet-firmware/include/fcntl.inc. */
+#undef O_RDONLY
+#undef O_WRONLY
+#undef O_RDWR
+#undef O_ACCMODE
+#undef O_APPEND
+#undef O_CREAT
+#undef O_TRUNC
+#undef O_EXCL
+#define O_RDONLY  0x0001
+#define O_WRONLY  0x0002
+#define O_RDWR    0x0003
+#define O_ACCMODE 0x0003
+#define O_APPEND  0x0008
+#define O_CREAT   0x0100
+#define O_TRUNC   0x0200
+#define O_EXCL    0x0400
+
 /* DOS-compatible filesystem functions forwarding to Spectranet VFS */
 
 /* Undefine system macros that conflict with our function declarations */

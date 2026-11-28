@@ -3,7 +3,7 @@
 ; Separate archive objects keep unrelated services out of 4 KiB ROM modules.
 	include "spectranet.asm"
 
-CMD_ENGINECALL equ 6
+CMD_ENGINECALL equ 22
 
 PUBLIC spectranext_enginecall_async
 PUBLIC spectranext_enginecall_result

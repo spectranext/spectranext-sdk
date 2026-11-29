@@ -14,6 +14,7 @@
 #define SOCK_STREAM	1
 #define SOCK_DGRAM	2
 #define SOCK_RAW	3
+#define IPPROTO_ICMP	1
 
 /*
  * Spectranext stream backends. These values are passed in socket()'s
@@ -53,7 +54,7 @@ struct sockaddr_in	/* internet socket address structure */
 
 /* CALLER and FASTCALL linkage calls */
 /**
- * Allocate an AF_INET socket of type SOCK_STREAM or SOCK_DGRAM. protocol selects
+ * Allocate an AF_INET socket of type SOCK_STREAM, SOCK_DGRAM, or SOCK_RAW (IPv4 ICMP). protocol selects
  * the supported backend (0 for ordinary TCP). Return descriptor or -1 on error.
  * The caller owns the descriptor and must sockclose it after use.
  */

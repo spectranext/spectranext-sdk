@@ -16,6 +16,8 @@ PUBLIC ASMDISP_SOCKET_CALLEE
 .asmentry
 	HLCALL SOCKET
 	
+	ld hl, -1
+	ret c
 	ld h, 0
 	ld l, a		; socket in hl
 	ret

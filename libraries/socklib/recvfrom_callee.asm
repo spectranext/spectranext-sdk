@@ -51,6 +51,7 @@ PUBLIC ASMDISP_RECVFROM_CALLEE
 	ld l, c
 	ret
 .recvfrom_err
+	pop de		; discard saved sockaddr pointer
 	ld hl, -1
 	ret
 

@@ -3,7 +3,10 @@
 ; Separate archive objects keep unrelated services out of 4 KiB ROM modules.
 	include "spectranet.asm"
 
-
+CMD_SYS_SETTINGS_READ equ 9
+CMD_SYS_SETTINGS_WRITE equ 10
+CMD_SYS_DIAGNOSTICS equ 11
+CMD_SYS_UPGRADE equ 12
 
 ; Generic protected settings operations, source for both generated variants.
 PUBLIC spectranext_settings_read
@@ -16,7 +19,7 @@ spectranext_settings_read:
     pop hl
     push de
     push ix
-    ld a, 9
+    ld a, CMD_SYS_SETTINGS_READ
 	IXCALL SPECTRANEXT
     pop ix
     jr c, settings_api_error
@@ -29,7 +32,7 @@ spectranext_settings_write:
     pop hl
     push de
     push ix
-    ld a, 10
+    ld a, CMD_SYS_SETTINGS_WRITE
 	IXCALL SPECTRANEXT
     pop ix
     jr c, settings_api_error
@@ -37,7 +40,7 @@ spectranext_settings_write:
     ret
 spectranext_get_diagnostics:
     push ix
-    ld a, 11
+    ld a, CMD_SYS_DIAGNOSTICS
 	IXCALL SPECTRANEXT
     pop ix
     jr c, settings_api_error
@@ -45,7 +48,7 @@ spectranext_get_diagnostics:
     ret
 spectranext_upgrade:
     push ix
-    ld a, 12
+    ld a, CMD_SYS_UPGRADE
 	IXCALL SPECTRANEXT
     pop ix
     jr c, settings_api_error

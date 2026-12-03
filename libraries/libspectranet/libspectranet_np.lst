@@ -37,3 +37,4 @@ spectranext_enginecall_async_np.asm
 spectranext_xfs_read_np.asm
 spectranext_settings_np.asm
 spectranext_config_np.asm
+spectranext_vault_np.asm

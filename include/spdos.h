@@ -83,8 +83,8 @@ int __LIB__ closedir(int dirhandle);
  * using umount().
  * 
  * @param mount_point Mount point number (0-3)
- * @param password Password string (can be NULL for anonymous access)
- * @param user_id User ID string (can be NULL for anonymous access)
+ * @param password Password string. For HTTPS, the ready-to-send credential (1-255 printable ASCII bytes).
+ * @param user_id User ID string. For HTTPS, the Authorization scheme (e.g. "Bearer"). Pass both fields as NULL for anonymous access.
  * @param path Mount source path (e.g., "/home/tnfs", "/test/https", or "" for XFS RAM)
  * @param hostname Hostname or server address (e.g., "remote.domain" or "ram" for XFS RAM)
  * @param protocol Protocol name (e.g., "tnfs", "xfs", "https")

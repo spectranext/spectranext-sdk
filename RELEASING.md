@@ -13,8 +13,10 @@ Publish a GitHub release in `spectranext/spectranext-sdk`. The
 3. **sdk-ubuntu:** build and push AMD64/ARM64 images to
    `docker.io/spectranext/sdk-ubuntu`.
 
-The release tag supplies the version, independently of the Makefile default.
-Supported tags are `0.1.5`, `v0.1.5`, and prerelease forms such as `0.1.5-rc.1`.
+Use the matching Spectranext firmware version for the SDK tag and the Makefile
+default. The release workflow takes its version from the tag.
+Supported tag examples include `2.1`, `v2.1`, and prerelease forms such as `2.1-rc.1`.
+Three-part versions such as `0.1.4` are also supported for release retries.
 The optional `v` is stripped from archive names and Docker tags, but kept in the
 GitHub download URL. Build metadata (`+...`) is unsupported because Docker tags
 do not accept it.
@@ -90,9 +92,9 @@ Docker jobs use separate BuildKit caches, and both architectures are published
 as one manifest under each tag. A stable release produces, for example:
 
 ```sh
-docker pull spectranext/sdk-alpine:0.1.5
+docker pull spectranext/sdk-alpine:2.1
 docker pull spectranext/sdk-alpine:latest
-docker pull spectranext/sdk-ubuntu:0.1.5
+docker pull spectranext/sdk-ubuntu:2.1
 docker pull spectranext/sdk-ubuntu:latest
 ```
 
@@ -103,7 +105,7 @@ python3 -m unittest discover -s .github/scripts/tests -v
 actionlint .github/workflows/release.yml
 ```
 
-`make homebrew-tarball SDK_VERSION=0.1.5 HOMEBREW_ARCH=arm64` exercises the existing
+`make homebrew-tarball SDK_VERSION=2.1 HOMEBREW_ARCH=arm64` exercises the existing
 archive target. It needs Python with pip; the Homebrew runner uses Python 3.14,
 matching the formula. The archive intentionally excludes the Python virtualenv
 and z88dk: Homebrew creates its virtualenv offline from the vendored wheels and

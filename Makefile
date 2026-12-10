@@ -1,7 +1,7 @@
 IMAGE_ALPINE ?= spectranext/sdk-alpine
 IMAGE_UBUNTU ?= spectranext/sdk-ubuntu
 TAG ?= latest
-SDK_VERSION ?= 0.1.5
+SDK_VERSION ?= 2.1
 CONTEXT ?= .
 DOCKERFILE_ALPINE ?= Dockerfile.alpine
 DOCKERFILE_UBUNTU ?= Dockerfile.ubuntu

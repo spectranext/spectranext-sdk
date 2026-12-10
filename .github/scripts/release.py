@@ -17,8 +17,9 @@ FORMULA = 'Formula/spectranext-sdk.rb'
 
 def version_from_tag(tag):
     version = tag.removeprefix('v')
-    if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?', version):
-        raise ValueError('Use a release tag such as 0.1.5 or v0.1.5 (optional prerelease suffix).')
+    number = r'(?:0|[1-9][0-9]*)'
+    if not re.fullmatch(rf'{number}\.{number}(?:\.{number})?(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?', version):
+        raise ValueError('Use a release tag such as 2.1 or v2.1 (optional patch number or prerelease suffix).')
     return version
 
 
